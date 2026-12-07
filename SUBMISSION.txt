@@ -1,0 +1,74 @@
+Weather Lab assignment evidence — 6 December 2026
+Gemini extension — 7 December 2026
+Branch: feature/gemini-weather-assistant (based on the completed capstone).
+Actual user instruction: "use gemini for api".
+Adds a weather-question form, server-only Gemini adapter, POST /api/assistant,
+OpenAPI contract, local environment example and mocked HTTP/browser tests.
+Latest checks: node --test: 10 passed; browser suite: 6 passed.
+No real Gemini generation was performed; a local GEMINI_API_KEY is still required.
+The earlier counts and commits below describe the original assignment milestone.
+GitHub owner: OneAndOnlyYashHimanshu
+
+SUBMISSION LINKS
+Debugging: https://github.com/OneAndOnlyYashHimanshu/ai-prod-course-demo/tree/assignment/api-debugging
+Feature: https://github.com/OneAndOnlyYashHimanshu/ai-prod-course-demo/tree/feature/wind-gusts
+Capstone: https://github.com/OneAndOnlyYashHimanshu/ai-prod-course-demo/tree/capstone/sqlite-saved-cities
+Feature comparison: https://github.com/OneAndOnlyYashHimanshu/ai-prod-course-demo/compare/assignment/api-debugging...feature/wind-gusts
+Capstone comparison: https://github.com/OneAndOnlyYashHimanshu/ai-prod-course-demo/compare/feature/wind-gusts...capstone/sqlite-saved-cities
+
+COMMITS
+Debugging: 0dcd10e (coordinates), 6cf4365 (forecast), 4cc9441 (units/browser test).
+Feature: 6a5562e (frontend preview), 6bcbb21 (backend/contract), b8fd0a9 (integration).
+Capstone: 255e0b6 (database), 9efc309 (API/contract), 86d59d8 (UI/restart/Swagger).
+Evidence is added in a subsequent documentation commit.
+
+COMMANDS AND ACTUAL RESULTS
+node server.js --demo
+node --test: 7 passed, 0 failed.
+npm install; npx playwright install chromium
+npm run test:browser: 4 passed, 0 failed.
+On this machine, the equivalent browser invocation was node node_modules/playwright/cli.js test.
+git diff --check: passed.
+git ls-files "*.sqlite" "*.db" "data/*": no generated database files tracked.
+
+FAILURE EVIDENCE
+Coordinate regression before fix: /api/current?lat=&lon=77 returned 200, expected 400.
+Forecast before fix: lows 17,17,17 for dates 2026-01-15/16/17; expected 17,19,18.
+Original unit typo reproduced retrospectively: browser expected 70°F, received 21°C.
+Database test before implementation: cannot find module ../saved-cities.
+All final regressions pass after the fixes.
+
+SWAGGER UI EXECUTION
+POST /api/saved-cities: 201
+{"id":4,"name":"Cairo","region":"","country":"Egypt","latitude":30.04,"longitude":31.24}
+GET /api/saved-cities: 200
+{"cities":[{"id":4,"name":"Cairo","region":"","country":"Egypt","latitude":30.04,"longitude":31.24}]}
+DELETE /api/saved-cities/4: 204 with empty body.
+HTTP tests also observed invalid input 400, duplicate 409, absent delete 404 and wrong method 405.
+
+PERSISTENCE EVIDENCE
+Browser saved New Delhi ID 1. Reload: record present.
+Node terminated fully, new Node process used same temporary database: record present.
+Browser removed New Delhi. Node terminated and restarted again: record absent.
+Simulated save failure displayed "Test storage failure."
+Separate database test closes and reopens the same temporary file after saving and deleting.
+
+GITHUB.COM VERIFICATION
+All three branches pushed to the user's fork.
+Feature comparison displayed exactly three feature commits and seven changed files.
+Capstone comparison displayed three implementation commits and fourteen changed files.
+The comparison includes saved-cities.js schema and prepared statements, API tests,
+OpenAPI operations, saved-city UI and browser persistence tests.
+Generated data/ files are ignored; no SQLite database is committed.
+
+AI USE AND COURSE WORKFLOW
+The user's actual instruction delegated the whole assignment to Codex:
+"this is the thing i need to do on github do it read it and do it for me on my github".
+The course sample prompts guided staged implementation; the student did not send them
+as separate prompts. No synthetic student prompt history or personal observations are claimed.
+Wind-gust frontend, backend and integration are separate commits. Nullable gust data
+and a readable fallback were chosen and verified by HTTP and browser tests.
+Uploads happened after implementation because Git authentication was pending.
+Commits identify Codex as author. An evidence workbook draft accompanies this
+submission; its final page layout still needs review. The original student workbook
+remains for personal reflection and review.

@@ -43,16 +43,33 @@
     </section>
     <section id="weather" aria-labelledby="place" hidden>
       <h2 id="place"></h2>
+      <button id="save-city" type="button">Save city</button>
       <div class="weather-panel" id="scene" data-sky="cloud">
         <div class="sky" aria-hidden="true"><span></span></div>
         <div class="readout">
           <h3>Current conditions</h3>
           <p id="temperature"></p>
           <p id="conditions"></p>
+          <p id="gusts"></p>
         </div>
       </div>
       <h3>Three-day forecast</h3>
       <ul id="forecast" class="forecast"></ul>
+      <h3>Ask the Weather — Gemini</h3>
+      <p>Your question, selected city and forecast are sent to Google Gemini only when you click Ask.</p>
+      <form id="ask-weather">
+        <label for="weather-question">Weather question</label>
+        <div class="search-row">
+          <input id="weather-question" maxlength="280" required placeholder="Should I carry an umbrella?">
+          <button id="ask-button">Ask Gemini</button>
+        </div>
+      </form>
+      <p id="ai-answer" role="status" style="white-space: pre-wrap"></p>
+    </section>
+    <section aria-labelledby="saved-heading">
+      <h2 id="saved-heading">Saved cities</h2>
+      <p id="saved-status" role="status"></p>
+      <ul id="saved-cities"></ul>
     </section>
   </main>
   <footer class="wrap"><small><a href="/docs" id="docs-link" hidden>Explore the API in Swagger UI</a><br id="docs-break" hidden>Live weather and location data by <a href="https://open-meteo.com/">Open-Meteo</a>. <span id="mode"></span></small></footer>
@@ -100,6 +117,7 @@
     const weather = byId('weather');
     let locations = [];
     let activeRequest;
+    let aiRequest;
 
     async function get(path, params, signal) {
       const response = await fetch(path + '?' + new URLSearchParams(params), { signal });
@@ -109,6 +127,9 @@
     }
 
     function beginRequest(message) {
+      aiRequest?.abort();
+      byId('ai-answer').textContent = '';
+      byId('ask-button').disabled = false;
       activeRequest?.abort();
       activeRequest = new AbortController();
       weather.hidden = true;
@@ -141,6 +162,8 @@
       byId('scene').dataset.sky = sky;
       byId('temperature').textContent = current.temperature + current.unit;
       byId('conditions').textContent = description + ' · Wind ' + current.windSpeed + ' ' + current.windUnit;
+      byId('gusts').textContent = Number.isFinite(current.windGust)
+        ? 'Wind gusts: ' + current.windGust + ' ' + current.windUnit : 'Wind gusts unavailable';
       byId('forecast').replaceChildren(...forecast.days.map((day) => {
         const card = document.createElement('li');
         const date = document.createElement('time');
@@ -161,7 +184,7 @@
 
     async function loadWeather(place, signal) {
       status.textContent = 'Loading weather for ' + place.name + '…';
-      const params = { lat: place.latitude, lon: place.longitude, unit: units.value };
+      const params = { lat: place.latitude, lon: place.longitude, units: units.value };
       const [current, forecast] = await Promise.all([
         get('/api/current', params, signal),
         get('/api/forecast', params, signal),
@@ -202,6 +225,52 @@
 
     locationSelect.addEventListener('change', refreshWeather);
     units.addEventListener('change', refreshWeather);
+    byId('ask-weather').addEventListener('submit', async event => {
+      event.preventDefault();
+      const place = locations[Number(locationSelect.value)]; if (!place) return;
+      aiRequest?.abort(); const request = aiRequest = new AbortController();
+      byId('ask-button').disabled = true; byId('ai-answer').textContent = 'Asking Gemini…';
+      try {
+        const response = await fetch('/api/assistant', { method: 'POST', signal: request.signal,
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+            city: place.name, latitude: place.latitude, longitude: place.longitude,
+            units: units.value, question: byId('weather-question').value,
+          }) });
+        const data = await response.json(); if (!response.ok) throw new Error(data.error);
+        if (!request.signal.aborted) byId('ai-answer').textContent = (data.mode === 'demo' ? 'Based on fixed demo weather: ' : '') + data.answer;
+      } catch (error) { if (!request.signal.aborted) byId('ai-answer').textContent = error.message || 'Could not reach the assistant.'; }
+      finally { if (aiRequest === request) byId('ask-button').disabled = false; }
+    });
+
+    async function savedRequest(path, method = 'GET', city) {
+      const response = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: city ? JSON.stringify(city) : undefined });
+      if (!response.ok) { const data = await response.json(); throw new Error(data.error || 'Saved cities request failed.'); }
+      return response.status === 204 ? null : response.json();
+    }
+    async function loadSaved() {
+      const { cities } = await savedRequest('/api/saved-cities');
+      byId('saved-cities').replaceChildren(...cities.map(city => {
+        const item = document.createElement('li');
+        const label = document.createElement('span'); label.textContent = placeLabel(city) + ' ';
+        const remove = document.createElement('button'); remove.textContent = 'Remove ' + city.name;
+        remove.addEventListener('click', async () => {
+          remove.disabled = true;
+          try { await savedRequest('/api/saved-cities/' + city.id, 'DELETE'); await loadSaved(); byId('saved-status').textContent = city.name + ' removed.'; }
+          catch (error) { byId('saved-status').textContent = error.message; }
+          finally { remove.disabled = false; }
+        });
+        item.append(label, remove); return item;
+      }));
+      if (!cities.length) byId('saved-status').textContent = 'No saved cities yet.';
+    }
+    byId('save-city').addEventListener('click', async () => {
+      const city = locations[Number(locationSelect.value)]; if (!city) return;
+      byId('save-city').disabled = true;
+      try { await savedRequest('/api/saved-cities', 'POST', city); await loadSaved(); byId('saved-status').textContent = city.name + ' saved.'; }
+      catch (error) { byId('saved-status').textContent = error.message; }
+      finally { byId('save-city').disabled = false; }
+    });
+    if (!showingDocs && window.location.protocol !== 'file:') loadSaved().catch(error => { byId('saved-status').textContent = error.message; });
 
     if (window.location.protocol === 'file:') {
       status.textContent = 'Start the Node server to search for weather. See README.md for setup.';

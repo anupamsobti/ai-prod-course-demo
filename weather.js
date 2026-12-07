@@ -31,7 +31,7 @@ const demo = {
     const fahrenheit = temperature_unit === 'fahrenheit';
     const convert = (value) => fahrenheit ? Math.round(value * 1.8 + 32) : value;
     return {
-      current: { temperature_2m: convert(temperature), weather_code: weatherCode, wind_speed_10m: 12 },
+      current: { temperature_2m: convert(temperature), weather_code: weatherCode, wind_speed_10m: 12, wind_gusts_10m: 20 },
       current_units: { temperature_2m: fahrenheit ? '°F' : '°C', wind_speed_10m: 'km/h' },
       daily: {
         time: ['2026-01-15', '2026-01-16', '2026-01-17'],

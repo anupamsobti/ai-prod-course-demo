@@ -1,0 +1,26 @@
+const { test, expect } = require('@playwright/test');
+test('Swagger Try it out executes save, list and delete', async ({ page, request }) => {
+  await request.delete('/api/saved-cities/4');
+  await page.goto('/docs');
+  const post = page.locator('#operations-default-post_api_saved_cities');
+  await post.locator('.opblock-summary').click();
+  await post.getByRole('button', { name: 'Try it out' }).click();
+  await post.locator('textarea').fill(JSON.stringify({ id: 4, name: 'Cairo', region: '', country: 'Egypt', latitude: 30.04, longitude: 31.24 }));
+  const saved = page.waitForResponse(r => r.url().endsWith('/api/saved-cities') && r.request().method() === 'POST');
+  await post.getByRole('button', { name: 'Execute', exact: true }).click();
+  const savedResponse = await saved; expect(savedResponse.status()).toBe(201);
+  console.log('SWAGGER POST', savedResponse.status(), await savedResponse.text());
+  const get = page.locator('#operations-default-get_api_saved_cities');
+  await get.locator('.opblock-summary').click(); await get.getByRole('button', { name: 'Try it out' }).click();
+  const listed = page.waitForResponse(r => r.url().endsWith('/api/saved-cities') && r.request().method() === 'GET');
+  await get.getByRole('button', { name: 'Execute', exact: true }).click();
+  const listedResponse = await listed; expect(listedResponse.status()).toBe(200);
+  console.log('SWAGGER GET', listedResponse.status(), await listedResponse.text());
+  const del = page.locator('#operations-default-delete_api_saved_cities__id_');
+  await del.locator('.opblock-summary').click(); await del.getByRole('button', { name: 'Try it out' }).click();
+  await del.locator('input').fill('4');
+  const deleted = page.waitForResponse(r => r.url().endsWith('/api/saved-cities/4') && r.request().method() === 'DELETE');
+  await del.getByRole('button', { name: 'Execute', exact: true }).click();
+  const deletedResponse = await deleted; expect(deletedResponse.status()).toBe(204); expect(await deletedResponse.text()).toBe('');
+  console.log('SWAGGER DELETE 204 empty body');
+});
